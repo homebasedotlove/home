@@ -405,6 +405,19 @@ Snapchain page was written.
     is 34 of 34 at `73a39bd`; 259 tests and the write-path check (13) pass.
   - *Not verified.* Fourteen items that need a live reading, each with a
     read-only command, are in section 4 of that page.
+- **Architecture review, 2026-12-01.** The proposed architecture
+  ([`../design/registry-architecture.md`](../design/registry-architecture.md)) was read
+  against the code by a fresh reviewer who was not given its conclusions. The first
+  draft had seven material errors: account numbers at or above 2^32 hit Hypersnap's
+  native-account handling, shadow follows collide in the link store, the node's
+  connector cannot decode a registry on Base, the governance claim was false, one
+  reused contract is AGPL and drainable, the sign-in proof was a bearer credential,
+  and the quota arithmetic was wrong. Each was re-derived from the code before it was
+  accepted, and the page was rewritten. The living-head audit also caught two real
+  moves, Hypersnap 0.17.22 and a Bluesky specification for private data (spaces),
+  and both were re-pinned. 373 of 373 claims hold at the pins and at every head.
+  *Not verified:* nothing was compiled or run; phase 0 of the page's build order is
+  the set of tests that settle the open points.
   - *Not verified.* No node or production endpoint could be reached.
     Halt fixes are read from commit subjects, which the audit does not pin.
   - *Not verified.* Coinbase's and XMTP's documentation sites and all news

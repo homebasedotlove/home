@@ -3036,7 +3036,7 @@ if (!SNAPSHOT) {
   const cl = am.read('packages/auth-client/src/clients/createClient.ts');
   const vf = am.read('packages/auth-client/src/messages/verify.ts');
   check(
-    'a Sign In With Farcaster message is verified with a SIWE signature check, an auth-address check and a custody check on the registries, none of which needs a Farcaster server; the handshake relay defaults to relay.farcaster.xyz and is configurable; the monorepo has no relay server',
+    'a Sign In With Farcaster message is verified with a SIWE signature check, an auth-address check and a custody check on the registries, none of which needs a Farcaster server; the handshake relay defaults to relay.farcaster.xyz and is configurable; the libraries are in packages and the relay server is in apps',
     { siwe: true, authAddress: true, custody: true, relayDefault: true, relayOption: true, packages: ['auth-client', 'auth-kit', 'jfs'] },
     {
       siwe: vf.includes('verifySiweMessage as verifySiweMessageViem'),
@@ -3060,6 +3060,111 @@ if (!SNAPSHOT) {
       stopped: cen.includes('On 19 Oct between 09:36 and 09:44 UTC the farcaster.xyz API stopped returning leave votes.'),
       noTruth: wp.includes('**There is no source of truth to sync from**'),
       scale: wp.includes('There are 4000 nodes x 150 million messages today'),
+    },
+  );
+}
+
+// --- docs/design/registry-architecture.md, revision 2: what the red-team review corrected -------------------
+
+{
+  const hf = S['hypersnap-fork'];
+  const sc = S.snapchain;
+  const ct = S.contracts;
+  const flat = (t) => t.replace(/\s+/g, ' ');
+  const msgStore = hf.read('src/storage/store/account/message.rs');
+  const linkStore = hf.read('src/storage/store/account/link_store.rs');
+  const onchainStore = hf.read('src/storage/store/account/onchain_event_store.rs');
+  check(
+    "a number at or above 2^32 is a native account in Hypersnap's node: its storage key is the legacy 32-bit cut or a different encoding, a follow's set key uses only the first 4 bytes of the target, and an on-chain key never signs for it",
+    { cut: true, native: true, keyPrefix: true, targetBytes: true, noSigner: true },
+    {
+      cut: msgStore.includes('(fid as u32).to_be_bytes().to_vec()'),
+      native: msgStore.includes('[0u32.to_be_bytes().as_slice(), &fid.to_be_bytes()].concat()'),
+      keyPrefix: msgStore.includes('native_registration::is_native_fid(fid)'),
+      targetBytes: linkStore.includes('const TARGET_ID_BYTE_SIZE: usize = 4;') && linkStore.includes('key.extend_from_slice(&make_fid_key(fid)[..Self::TARGET_ID_BYTE_SIZE])'),
+      noSigner: /if crate::native_registration::native_fid_encoding\(\)\s*&& crate::native_registration::is_native_fid\(fid\)\s*\{\s*return Ok\(None\);/.test(onchainStore),
+    },
+  );
+  const ev = hf.read('src/connectors/onchain_events/mod.rs');
+  const nls = hf.read('src/storage/store/node_local_state.rs');
+  check(
+    "the connector has two chain values; on Base it lists only the tier and channel contracts; a Transfer event is dispatched by chain, so on Base it is a channel NFT transfer with account 0",
+    { twoChains: true, baseTier: true, baseChannel: true, dispatch: true, base0: true },
+    {
+      twoChains: /pub enum Chain \{\s*Optimism = 1,\s*Base = 2,\s*\}/.test(nls),
+      baseTier: /node_local_state::Chain::Base => \{\s*let mut contracts = vec!\[match self\.override_tier_registry_address/.test(ev),
+      baseChannel: ev.includes('kind: ContractKind::ChannelRegistrarController,') && ev.includes('kind: ContractKind::ChannelRegistrarToken,'),
+      dispatch: ev.includes('so we dispatch on the chain.'),
+      base0: ev.includes('fid is always 0 here.'),
+    },
+  );
+  const kr = ct.read('src/KeyRegistry.sol');
+  const mig = ct.read('src/abstract/Migration.sol');
+  check(
+    'the key registry owner can repoint its id registry and cannot freeze that; migrator functions run only while the contract is paused and both registries deploy paused; the bulk key add uses key type 1 and metadata type 1 and still needs a registered validator',
+    { setIdRegistry: true, noFreeze: true, migratorPaused: true, deployPaused: true, bulkAdd: true, validatorNeeded: true },
+    {
+      setIdRegistry: /function setIdRegistry\(\s*address _idRegistry\s*\) external onlyOwner \{/.test(kr),
+      noFreeze: !/freezeIdRegistry/.test(kr),
+      migratorPaused: /modifier onlyMigrator\(\) \{[\s\S]*?_requirePaused\(\);/.test(mig),
+      deployPaused: /emit SetMigrator\(address\(0\), _migrator\);\s*_pause\(\);/.test(mig),
+      bulkAdd: kr.includes('_add(item.fid, 1, item.keys[j].key, 1, item.keys[j].metadata, false);'),
+      validatorNeeded: kr.includes('revert ValidatorNotFound(keyType, metadataType);'),
+    },
+  );
+  const sr = ct.read('src/StorageRegistry.sol');
+  check(
+    'StorageRegistry is AGPL-3.0-only while the other contracts are MIT; its rent is permissionless and capped by maxUnits; it stops accepting rent after a deprecation timestamp; its constructor refreshes a price feed and it reads a sequencer uptime feed',
+    { agpl: true, othersMit: true, rent: true, capacity: true, deprecated: true, refresh: true, uptime: true },
+    {
+      agpl: sr.startsWith('// SPDX-License-Identifier: AGPL-3.0-only'),
+      othersMit: ['IdRegistry', 'IdGateway', 'KeyRegistry', 'KeyGateway'].every((n) => ct.read(`src/${n}.sol`).startsWith('// SPDX-License-Identifier: MIT')),
+      rent: /function rent\(\s*uint256 fid,\s*uint256 units\s*\) external payable whenNotDeprecated whenNotPaused returns \(uint256 overpayment\) \{/.test(sr),
+      capacity: sr.includes('if (rentedUnits + units > maxUnits) revert ExceedsCapacity();'),
+      deprecated: sr.includes('uint256 public deprecationTimestamp;'),
+      refresh: /_grantRole\(TREASURER_ROLE, _initialTreasurer\);\s*_refreshPrice\(\);/.test(sr),
+      uptime: sr.includes('AggregatorV3Interface public uptimeFeed;'),
+    },
+  );
+  const hq = hf.read('src/mempool/mempool.rs');
+  const hqDoc = flat(hf.read('docs/message-rate-limits.md'));
+  check(
+    "Hypersnap's fixed quota is a per-node in-memory token bucket of 1,008 an hour with a burst of 1,008, described by its own document as an admission guardrail and not a network-wide ceiling",
+    { constant: true, perHour: true, burst: true, guardrail: true },
+    {
+      constant: hq.includes('const FIXED_MESSAGES_PER_HOUR: u32 = 1008;'),
+      perHour: hq.includes('Quota::per_hour(NonZeroU32::new(FIXED_MESSAGES_PER_HOUR).unwrap())'),
+      burst: hq.includes('Fixed per-FID admission quota: 0.28 messages/second, burst 1,008.'),
+      guardrail: hqDoc.includes('The rate is an admission guardrail, not a cryptographically enforced network-wide throughput ceiling.'),
+    },
+  );
+  check(
+    "Hypersnap's gossip topics are its own plus the legacy transition topics, its identify protocol is scoped by the Farcaster network value, the node runs one validator with two shards in its tests, and a block needs more than two thirds of the weight",
+    { topic: true, transition: true, identify: true, singleValidator: true, twoThirds: true },
+    {
+      topic: hf.read('proto/src/topics.rs').includes('pub const CONSENSUS: &str = "hypersnap/consensus";'),
+      transition: hf.read('src/network/gossip.rs').includes('pub(crate) const ALL_TOPICS: [&str; 12] = snapchain_proto::topics::TRANSITION_TOPICS;'),
+      identify: hf.read('src/network/gossip.rs').includes('discovery::identify_protocol(fc_network as i32)'),
+      singleValidator: hf.read('tests/consensus_test.rs').includes('TestNetwork::create(1, 2)'),
+      twoThirds: flat(sc.read('site/docs/pages/node-types.mdx')).includes('A block commits when validators holding more than two thirds of the voting weight sign it.'),
+    },
+  );
+  const am = S['auth-monorepo'];
+  check(
+    "Farcaster's monorepo contains the sign-in relay server, which can be self-hosted",
+    { app: true, readme: true },
+    {
+      app: existsSync(join(am.dir, 'apps/relay')),
+      readme: flat(am.read('README.md')).includes('[@farcaster/auth-relay](./apps/relay) | HTTP relay server'),
+    },
+  );
+  check(
+    "Coinbase's smart wallet lets any owner add or remove owners",
+    { add: true, remove: true, modifier: true },
+    {
+      add: S['coinbase-smart-wallet'].read('src/MultiOwnable.sol').includes('function addOwnerAddress(address owner) external virtual onlyOwner {'),
+      remove: S['coinbase-smart-wallet'].read('src/MultiOwnable.sol').includes('function removeOwnerAtIndex(uint256 index, bytes calldata owner) external virtual onlyOwner {'),
+      modifier: S['coinbase-smart-wallet'].read('src/MultiOwnable.sol').includes('modifier onlyOwner() virtual {'),
     },
   );
 }
