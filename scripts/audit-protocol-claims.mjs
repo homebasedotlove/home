@@ -3169,6 +3169,38 @@ if (!SNAPSHOT) {
   );
 }
 
+// --- docs/design/registry-architecture.md, revision 3: running a node and verifying registry events -------------
+
+{
+  const sc = S.snapchain;
+  const proto = sc.read('proto/definitions/onchain_event.proto');
+  const flat = (t) => t.replace(/\s+/g, ' ');
+  const msg = /message OnChainEvent \{([\s\S]*?)\n\}/.exec(proto)?.[1] ?? '';
+  check(
+    'every on-chain event in a block carries its chain id, block number, block hash, transaction hash and log index, which is what a node needs to check it against the chain',
+    { chain: true, block: true, hash: true, tx: true, log: true },
+    {
+      chain: msg.includes('uint32 chain_id = 2;'),
+      block: msg.includes('uint32 block_number = 3;'),
+      hash: msg.includes('bytes block_hash = 4;'),
+      tx: msg.includes('bytes transaction_hash = 6;'),
+      log: msg.includes('uint32 log_index = 7;'),
+    },
+  );
+  const setup = flat(readFileSync(join(HOME, 'docs/operations/setup-end-to-end.md'), 'utf8'));
+  const vs = S['hypersnap-fork'].read('validators.toml');
+  check(
+    "a read node needs no chain RPC to follow the network (its connectors start only when an RPC URL is set), and a change of validators is a dated entry with an effective height per shard in the validators file",
+    { connectorsOnlyWithRpc: true, effectiveAt: true, shardIds: true, keys: true },
+    {
+      connectorsOnlyWithRpc: setup.includes('the connectors start only when an RPC URL is configured'),
+      effectiveAt: /\[\[consensus\.validator_sets\]\]\s*effective_at = \d/.test(vs),
+      shardIds: /shard_ids = \[ ?\d/.test(vs),
+      keys: vs.includes('validator_public_keys = ['),
+    },
+  );
+}
+
 // --- network (optional) ------------------------------------------------------------
 
 const info = [];

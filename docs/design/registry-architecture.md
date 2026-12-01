@@ -1,9 +1,21 @@
 # Architecture for a Base-rooted network that grows from Farcaster sign-in
 
-Status: **proposal, nothing built. Revision 2, 2026-12-01.** It fixes the
+Status: **proposal, nothing built. Revision 3, 2026-12-01.** It fixes the
 architecture before any code. The thesis it serves: our registry on Base is
 canonical for our network; Farcaster users sign in with Farcaster to register; the
 social graph is then built among the people who did.
+
+**Accepted by the owner, 2026-12-01.**
+
+| Decision | Accepted | Consequence |
+| --- | --- | --- |
+| Posture | **Additive.** Nobody leaves Farcaster to join; Home posts to both | rule 4; the graph grows inside the experience people already have |
+| Validators | **One validator at launch, run by us, with the stated goal that anyone can run a node** | anyone runs a read node on day one; nobody else produces blocks until the set widens by published criteria (§5.5) |
+| Chain | **Base** | D1; contracts stay portable |
+
+**Still the owner's to supply:** the sponsor budget; the creation fee; who holds the
+multisig and timelock; the network's name and sign-in domain; the entity that operates
+the validator; legal review of the licences and of recruiting through Farcaster sign-in.
 
 **What revision 2 changed.** A fresh reviewer, given only this page and the code,
 found that the first draft was wrong in ways that would have cost weeks. Every point
@@ -17,7 +29,7 @@ below was re-derived from the code before it was accepted.
 | Governance "cannot touch accounts or keys" | The key registry's owner can repoint its id registry and add or remove any key; a guardian pause freezes key and recovery operations; both registries have a migrator window | Rewritten honestly, with a mitigation (D11, §3.6) |
 | Reuse the whole MIT suite | `StorageRegistry.sol` is **AGPL-3.0-only**, depends on a price feed and a sequencer feed, is capacity-capped, expires after a year, and its `rent` is permissionless, so anyone can fill the capacity | Replace it with our own small fee contract (D3, §3.4) |
 | Sign-in proof is enough to link | The proof is a bearer credential: nothing binds it to our account, so anyone can replay a published proof | Bind the nonce to the owner, record custody at claim, require a fresh proof to spend a link (§4, §6) |
-| Quota: 1,000 follows take an hour | The burst is 1,008 at once, so 1,000 follows pass instantly; the quota is per node, so N validators give N times | Corrected (§5.5) |
+| Quota: 1,000 follows take an hour | The burst is 1,008 at once, so 1,000 follows pass instantly; the quota is per node, so N validators give N times | Corrected (§5.8) |
 
 How to read the evidence. **pinned** means a claim is checked by
 `scripts/audit-protocol-claims.mjs` against a named commit. **web** means a search
@@ -369,7 +381,50 @@ several places.
   subjects, not in the shallow pin; its commits of 2026-11-27 still fix a
   consensus input stall).
 
-### 5.5 Quota and the import burst (D7)
+### 5.5 Running a node: who can do what (the goal)
+
+The aim is that anyone can run a node. With one validator that means different
+things for different roles, and the page should not promise more than it can.
+
+| Role | Who can run it at launch | What it needs | What it gives |
+| --- | --- | --- | --- |
+| **Read node** | anyone | our published genesis, validator-set file, bootstrap peers and a snapshot; **no key and no Base RPC**: it learns registry state from blocks (**pinned**) | the full API, a local copy, writes forwarded to the validator |
+| **Verifying read node** | anyone with a Base RPC | the above, plus the patch in §5.7 | proof that the validator has not forged a registry event |
+| **Mirror** | anyone | a read node and storage | history that survives the operator; the exit's raw material |
+| **Resolver and indexer** | anyone | a read node or the API, a Base RPC, an Optimism RPC | links, who-is-here, feeds |
+| **Validator** | us only, until the set widens | a key in the validator-set file | produces blocks |
+
+**Widening the set.** Publish the admission criteria before launch: independent
+operator, uptime and hardware, a committed period, and a key added by a dated, public
+change to the validator-set file at an announced block height, the mechanism Hypersnap
+used for its own change of validators (**pinned**). Move the file to an on-chain
+registry later (§5.3). Until then the honest statement is: **anyone can read, verify
+and mirror; one party orders**.
+
+### 5.6 The exit drill
+
+The claim that identity is not ours to revoke needs a test that someone other than us
+can run. **Exit drill:** from a snapshot at height H and the Base registry state,
+start a second one-validator network under a different key at an announced height;
+the accounts, keys and messages up to H must be identical, and Home's client must work
+against either by changing one endpoint. This is a Phase 0 gate (§9).
+
+### 5.7 Verifying read nodes (new design)
+
+A read node accepts a block's registry events because the validator signed the block;
+the consensus code does not re-read the chain, so **one validator decides which
+registry events appear** (**pinned**, §5.3). Each event carries the chain id, block
+number, block hash, transaction hash and log index (**pinned**), so a verifying node
+can fetch that transaction's receipt from Base and compare the log's address, topics
+and data with the event. On a mismatch it **stops and raises an alarm**. The reverse
+check, **omission**, is a standalone audit that replays Base's registry logs and
+compares the resulting account and key sets with a node's at the same height.
+
+So a single validator can **delay or censor** but cannot **forge** without being
+caught by anyone running the check. This is the main thing that makes one validator
+acceptable, and it is new code.
+
+### 5.8 Quota and the import burst (D7)
 
 The fixed quota is **per account, per node, in memory**: a token bucket of 1,008 an
 hour with a **burst of 1,008**, reset on restart, and the project's own document calls
@@ -457,7 +512,7 @@ Each gate is a stop point. Thresholds marked **yours** are proposals.
 
 | Phase | Output | Gate (tests that settle the reviewer's open points) |
 | --- | --- | --- |
-| 0. Test network | contracts on a Base test network; a node on a **real one-validator configuration** reading them; a smart wallet registers and adds a scoped key; a message is accepted | the node runs on one validator; **two follows to different shadow ids both persist**; an event from our `IdRegistry` on Base becomes an account event; an account at 2^30 + 1 signs with a scoped key; the fee contract registers an account with no feed; an expired key stops signing at block time |
+| 0. Test network | contracts on a **local chain first**, then a Base test network; a node on a **real one-validator configuration** reading them; a smart wallet registers and adds a scoped key; a message is accepted | the node runs on one validator; **two follows to different shadow ids both persist**; an event from our `IdRegistry` on Base becomes an account event; an account at 2^30 + 1 signs with a scoped key; the fee contract registers an account with no feed; an expired key stops signing at block time; **a read node follows with no key and no RPC**; **a verifying node catches a forged event**; **the exit drill passes** |
 | 1. Link and resolve | `LinkRegistry`, resolver, proof types 1 and 2, bound sign-in | a real Farcaster account links end to end; a replayed proof is rejected |
 | 2. Closed alpha | Home users register, adopt follows, post to both | **yours:** a target number of linked users and of those who post here a week later |
 | 3. Open | public registration with the fee and sponsor caps | **yours:** abuse stays within the budget |
@@ -473,6 +528,9 @@ run with a small validator set.
 
 - **Nothing was built or deployed.** Every contract and node claim is a reading of the
   pinned code; I did not compile the contracts (their library submodules are empty here).
+  This sandbox has a Rust toolchain, Node and Docker, but not Foundry or the protobuf
+  compiler; whether they can be installed here is untested, so Phase 0 may need your
+  machine.
 - **The node findings of the reviewer** about storage keys and the link set key are
   confirmed by reading, not by running a test; phase 0 runs them.
 - **A real one-validator network** was not tried; the tests run in process.
