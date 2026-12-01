@@ -362,6 +362,7 @@ several places.
 | **Network id, topics, genesis; drop transition topics** | §5.2 |
 | **Link events** `LinkClaimed`, `LinkRevoked` and `GET /v1/links/resolve` | a new event type and route |
 | **Validator set.** Static file at first. The on-chain pull that moves the set to a registry **exists in Snapchain only** (`cli/`, `scripts/`), is hard-wired to Ethereum and Farcaster's registry address, and is absent from Hypersnap's tree although its docs still mention it | port and re-point it, or it would adopt Farcaster's validator set |
+| **Port the request bounds Snapchain added on 2026-11-30**: HTTP request bodies capped at 4 MiB with a 30 second read deadline, and page size capped at 1,000. Hypersnap at `5d5cd82` has neither bound | without it a public node of ours would let anyone exhaust its memory with one request; Home chunks bulk submissions to stay under the cap (**pinned**) |
 | **Quota and storage limits** | Hypersnap's existing settings (**pinned**) |
 
 ### 5.4 Validators (D6)
@@ -542,6 +543,7 @@ run with a small validator set.
 - **Whether Farcaster's app approves sign-in for third-party apps** for every account,
   in particular accounts whose keys live in the Base App, is unknown.
 - **The size of the willing audience** is unknown.
+- **Anything at Farcaster after 2026-11-25 beyond what the repositories show.** On 2026-12-01 I re-read every source at its head and searched the news. The repositories changed only in small ways (a Snapchain request-size hardening, a Hypersnap version bump with consensus fixes, a client dependency cleanup). The searches found nothing newer than the Network School sale, and two news hosts are outside this sandbox's allowlist. If a larger change happened, I have not seen it.
 - **How the sign-in library treats time and nonce** is unread (the library is not in the
   sources).
 - **Legal and terms questions** about using Farcaster sign-in to recruit its users, and
@@ -554,7 +556,7 @@ run with a small validator set.
 | Source | State read | Used for |
 | --- | --- | --- |
 | [farcasterxyz/contracts](https://github.com/farcasterxyz/contracts) (`contracts`) | `58d6b28`, 2026-08-13 | the reusable contracts, the licence headers, the owner and migrator powers, the storage registry |
-| [farcasterxyz/snapchain](https://github.com/farcasterxyz/snapchain) (`snapchain`) | `3839f06`, 2026-11-23 | the active-key variants, validation, the whitepaper, the node documentation, the registry pull |
+| [farcasterxyz/snapchain](https://github.com/farcasterxyz/snapchain) (`snapchain`, and `snapchain-1130` for the request bounds) | `3839f06`, 2026-11-23, and `4332f50`, 2026-11-30 | the active-key variants, validation, the whitepaper, the node documentation, the registry pull, the request bounds |
 | [farcasterorg/hypersnap](https://github.com/farcasterorg/hypersnap) (`hypersnap-fork`) | `5d5cd82`, 2026-11-28 | native accounts, storage keys, the connector, the quota, the tests |
 | [farcasterxyz/auth-monorepo](https://github.com/farcasterxyz/auth-monorepo) (`auth-monorepo`) | `ae3dffd`, 2026-03-30 | how a sign-in is verified; the relay server |
 | [guy-do-or-die/farcaster-census](https://github.com/guy-do-or-die/farcaster-census) (`farcaster-census`) | as pinned | the counts of accounts, votes and leavers |

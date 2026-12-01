@@ -1906,12 +1906,13 @@ if (!SNAPSHOT) {
   );
   const webPkg = JSON.parse(readFileSync(join(SNAPSHOT, 'apps/farcaster-web/package.json'), 'utf8'));
   check(
-    'the reference web client already uses wagmi, with no connectors listed and a vendor for its embedded wallet',
-    { wagmi: true, connectorsPkg: true, vendor: true, empty: true, embedded: true },
+    'the reference web client uses wagmi with an empty connector list; as of the 2026-11-27 snapshot its package list names neither the wagmi connectors package nor Privy (removed on 11-25 as unused), while its code still names an embedded wallet and the mobile app still has Privy code',
+    { wagmi: true, connectorsPkg: false, vendor: false, mobilePrivy: true, empty: true, embedded: true },
     {
       wagmi: 'wagmi' in webPkg.dependencies,
       connectorsPkg: '@wagmi/connectors' in webPkg.dependencies,
       vendor: '@privy-io/react-auth' in webPkg.dependencies,
+      mobilePrivy: existsSync(join(SNAPSHOT, 'apps/farcaster-mobile/src/constants/Privy.ts')),
       empty: readFileSync(join(SNAPSHOT, 'apps/farcaster-web/src/utils/wagmi.ts'), 'utf8').includes('  transports,\n  connectors: [],\n});'),
       embedded: readFileSync(join(SNAPSHOT, 'apps/farcaster-web/src/contexts/WalletProvider.tsx'), 'utf8').includes('// Get Warpcast embedded wallet'),
     },
@@ -3197,6 +3198,25 @@ if (!SNAPSHOT) {
       effectiveAt: /\[\[consensus\.validator_sets\]\]\s*effective_at = \d/.test(vs),
       shardIds: /shard_ids = \[ ?\d/.test(vs),
       keys: vs.includes('validator_public_keys = ['),
+    },
+  );
+}
+
+// --- re-read 2026-12-01: the public API's request bounds, and whether Hypersnap has them -----------------------
+
+{
+  const s30 = S['snapchain-1130'];
+  const hs = S['hypersnap-fork'].read('src/network/http_server.rs');
+  const sh = s30.read('src/network/http_server.rs');
+  check(
+    "Snapchain of 2026-11-30 bounds public request bodies at 4 MiB with a 30 second read deadline and caps the page size at 1,000; Hypersnap at 5d5cd82 has neither bound",
+    { body: 4194304, timeout: true, bounded: true, pageMax: 1000, hypersnapBody: 0 },
+    {
+      body: 4 * 1024 * 1024 === Number(/const MAX_REQUEST_BODY_BYTES: usize = (\d+) \* 1024 \* 1024;/.exec(sh)?.[1]) * 1024 * 1024 ? 4194304 : 0,
+      timeout: sh.includes('const REQUEST_BODY_READ_TIMEOUT: Duration = Duration::from_secs(30);'),
+      bounded: s30.read('src/network/rpc_extensions.rs').includes('page_size.map(|size| (size as usize).min(PAGE_SIZE_MAX))'),
+      pageMax: Number(/pub const PAGE_SIZE_MAX: usize = ([\d_]+);/.exec(s30.read('src/storage/constants.rs'))?.[1]?.replace('_', '')),
+      hypersnapBody: count(hs, /read_request_body|MAX_REQUEST_BODY_BYTES/g),
     },
   );
 }

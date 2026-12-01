@@ -418,6 +418,23 @@ Snapchain page was written.
   and both were re-pinned. 373 of 373 claims hold at the pins and at every head.
   *Not verified:* nothing was compiled or run; phase 0 of the page's build order is
   the set of tests that settle the open points.
+- **Re-read of every source, 2026-12-01 (second pass).** The request: Farcaster went
+  through another change, make sure the information is current. Every living source was
+  fetched at its head and its commit subjects since the pin were read.
+  - *Moved, and why it matters.* Snapchain bounds public HTTP bodies at 4 MiB and page
+    sizes at 1,000 (11-30); Hypersnap at `5d5cd82` does not, so the fork must port it.
+    The reference client's 2026-11-27 snapshot removed 63 unused dependencies, among
+    them Privy and the wagmi connectors package from the web app; Home's gates pass
+    against it (34 of 34, the patch applies).
+  - *Not moved in substance.* The contracts, the sign-in library, the docs, the protocol
+    repository and the mini app SDK show only continuous-integration and dependency
+    commits.
+  - *A defect found and fixed.* The required job of the audit workflow cloned the
+    client's HEAD, so it would fail whenever upstream moved, as it did here. It now
+    clones a pinned commit; the job that follows HEAD stays on purpose.
+  - *Not found.* No news of a change newer than the Network School sale surfaced; two
+    news hosts are outside the sandbox. 376 of 376 claims hold at the pins and at every
+    head.
   - *Not verified.* No node or production endpoint could be reached.
     Halt fixes are read from commit subjects, which the audit does not pin.
   - *Not verified.* Coinbase's and XMTP's documentation sites and all news

@@ -242,7 +242,7 @@ costs a transaction, never expires and cannot be limited to casts.
 | Its README says "Base Account is now Coinbase Wallet" and that it remains "the current recommended SDK" until a next-generation one is ready | **pinned** |
 | It connects through a window at `keys.coinbase.com`; nothing is installed | **pinned** |
 | wagmi ships a `baseAccount` connector for it | **pinned** |
-| The reference web client already uses wagmi, with an empty connector list and a vendor's embedded wallet | **pinned** |
+| The reference web client uses wagmi with an empty connector list. Until 2026-11-25 it also listed a vendor's embedded wallet package (Privy) and the wagmi connectors package; its dependency cleanup of that date removed both from the web app, though its code still names an embedded wallet and the mobile app still has Privy code | **pinned** at the 2026-11-27 snapshot |
 | Coinbase renamed its Base App back to Coinbase Wallet on 2026-09-10 and turned it toward trading | **web**, news summaries |
 
 ## 6. Wallet: the options compared

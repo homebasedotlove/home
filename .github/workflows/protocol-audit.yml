@@ -44,10 +44,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Clone the client the page was read against
+      - name: Clone the client the page was read against, at its pinned commit
         run: |
-          GIT_LFS_SKIP_SMUDGE=1 git clone --quiet --depth 1 \
-            https://github.com/farcasterxyz/client packages/farcaster-adapter/.snapshot
+          # d170e89 is the snapshot of 2026-11-27. Do not clone HEAD here: this job
+          # must pass, and upstream moves. The next job follows HEAD on purpose.
+          export GIT_LFS_SKIP_SMUDGE=1
+          git init --quiet packages/farcaster-adapter/.snapshot
+          git -C packages/farcaster-adapter/.snapshot remote add origin https://github.com/farcasterxyz/client
+          git -C packages/farcaster-adapter/.snapshot fetch --quiet --depth 1 origin d170e89caa73274b3f5df23088334cf02c35b827
+          git -C packages/farcaster-adapter/.snapshot checkout --quiet FETCH_HEAD
       - run: bash scripts/fetch-protocol-sources.sh
       - run: node scripts/audit-protocol-claims.mjs
       # The device half of the write path, against the published SDK: a scoped
