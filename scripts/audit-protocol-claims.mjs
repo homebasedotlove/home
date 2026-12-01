@@ -1213,7 +1213,7 @@ if (!SNAPSHOT) {
   check('Snapchain source and docs do not mention Hypersnap', 0, scMentionsHypersnap);
 
   // --- the fork, as scheduled in code ---
-  check('Hypersnap version at the pinned commit', '0.17.21', hf.read('Cargo.toml').match(/^version = "([^"]+)"/m)?.[1]);
+  check('Hypersnap version at the pinned commit (0.17.21 on 2026-11-24, 0.17.22 on 2026-11-27)', '0.17.22', hf.read('Cargo.toml').match(/^version = "([^"]+)"/m)?.[1]);
   const fv = hf.read('validators.toml');
   const forkLines = [
     '# Initial Hypersnap fork: eight validators collected in issue #51.',
@@ -2807,11 +2807,13 @@ if (!SNAPSHOT) {
     },
   );
   check(
-    'the protocol leaves follows and avatars to Lexicon schemas, lists non-public data as missing, and stores blobs authoritatively on the account\'s PDS with CDN copies from AppViews',
-    { lexicons: true, missingPrivate: true, blobsOnPds: true, cdn: true },
+    'the protocol leaves follows and avatars to Lexicon schemas, its overview no longer lists non-public data as missing because a spaces specification now exists, and blobs are stored authoritatively on the account\'s PDS with CDN copies from AppViews',
+    { lexicons: true, missingPrivateGone: true, spacesSpec: true, spacesLaunch: true, blobsOnPds: true, cdn: true },
     {
       lexicons: flat(spec('atp')).includes('AT Protocol itself does not specify how common social web conventions like follows or avatars should work'),
-      missingPrivate: spec('atp').includes('**Non-Public Data:** mechanisms for personal and group data sharing are planned'),
+      missingPrivateGone: !spec('atp').includes('Non-Public Data'),
+      spacesSpec: flat(spec('space')).includes('atproto accounts can publish data in multiple **spaces**'),
+      spacesLaunch: flat(spec('space')).includes('developed over the course of 2026 and launched to the live network in December 2026'),
       blobsOnPds: flat(spec('blob')).includes("Blobs are authoritatively stored by the account's PDS instance"),
       cdn: flat(spec('blob')).includes('views are commonly served by CDNs associated with individual applications'),
     },
@@ -2963,6 +2965,102 @@ if (!SNAPSHOT) {
     "Coinbase's smart wallet lets owners be passkeys or Ethereum addresses and replays owner updates across chains",
     true,
     flat(S['coinbase-smart-wallet'].read('README.md')).includes('Passkey owners and Ethereum address owners') && S['coinbase-smart-wallet'].read('README.md').includes('Cross-chain replayability for owner updates'),
+  );
+}
+
+// --- docs/design/registry-architecture.md ---------------------------------------------------------------------
+
+{
+  const sc = S.snapchain;
+  const ct = S.contracts;
+  const am = S['auth-monorepo'];
+  const flat = (t) => t.replace(/\s+/g, ' ');
+  const keyReg = ct.read('src/KeyRegistry.sol');
+  const idReg = ct.read('src/IdRegistry.sol');
+  const idGw = ct.read('src/IdGateway.sol');
+  check(
+    "Farcaster's contracts are MIT licensed; the key registry has a validator per key type and metadata type that only the owner sets and that rejects metadata type 0; validators return a bool and are not view functions; keys per account are capped",
+    { mit: true, copyright: true, mapping: true, setValidator: true, rejectsZero: true, validate: true, cap: true },
+    {
+      mit: ct.read('LICENSE.md').startsWith('The MIT License (MIT)'),
+      copyright: ct.read('LICENSE.md').includes('Copyright (c) 2020-2024 Merkle Manufactory and others'),
+      mapping: keyReg.includes('mapping(uint32 keyType => mapping(uint8 metadataType => IMetadataValidator validator)) public validators;'),
+      setValidator: keyReg.includes('function setValidator(uint32 keyType, uint8 metadataType, IMetadataValidator validator) external onlyOwner {'),
+      rejectsZero: keyReg.includes('if (metadataType == 0) revert InvalidMetadataType();'),
+      validate: ct.read('src/interfaces/IMetadataValidator.sol').includes('function validate(uint256 userFid, bytes memory key, bytes memory metadata) external returns (bool);'),
+      cap: keyReg.includes('if (totalKeys(fid, KeyState.ADDED) >= maxKeysPerFid) revert ExceedsMaximum();'),
+    },
+  );
+  check(
+    'a smart wallet can register itself in one call (the gateway registers msg.sender), signatures are checked with a library that accepts contract wallets, the gateway rents storage at registration and the price is the unit price, which the storage registry sets through a Chainlink feed',
+    { selfRegister: true, signatureChecker: true, price: true, rent: true, chainlink: true, keyGateway: true },
+    {
+      selfRegister: idGw.includes('fid = idRegistry.register(msg.sender, recovery);'),
+      signatureChecker: ct.read('src/abstract/Signatures.sol').includes('SignatureChecker.isValidSignatureNow(signer, digest, sig)'),
+      price: /function price\(\) external view returns \(uint256\) \{\s*return storageRegistry\.unitPrice\(\);/.test(idGw),
+      rent: idGw.includes('overpayment = _rentStorage(fid, extraStorage, msg.value, msg.sender);'),
+      chainlink: ct.read('src/StorageRegistry.sol').includes('import {AggregatorV3Interface} from "chainlink/v0.8/interfaces/AggregatorV3Interface.sol";'),
+      keyGateway: /function add\(/.test(ct.read('src/KeyGateway.sol')) && /function addFor\(/.test(ct.read('src/KeyGateway.sol')),
+    },
+  );
+  const mig = ct.read('src/abstract/Migration.sol');
+  check(
+    'the id registry has a migrator that can set the account counter, bulk register and reset accounts until a 24 hour grace period after migration; only the owner can set or freeze the gateway; guardians pause and only the owner unpauses',
+    { grace: true, setCounter: true, bulkRegister: true, reset: true, gateway: true, freeze: true, pause: true, unpause: true, keyReset: true },
+    {
+      grace: idReg.includes('Migration(24 hours, _migrator, _initialOwner)') && mig.includes('if (isMigrated() && block.timestamp > migratedAt + gracePeriod) {'),
+      setCounter: /function setIdCounter\(\s*uint256 _counter\s*\) external onlyMigrator \{/.test(idReg),
+      bulkRegister: /function bulkRegisterIds\(/.test(idReg),
+      reset: /function bulkResetIds\(/.test(idReg),
+      gateway: /function setIdGateway\(/.test(idReg),
+      freeze: idReg.includes('function freezeIdGateway() external onlyOwner {'),
+      pause: ct.read('src/abstract/Guardians.sol').includes('function pause() external onlyGuardian {'),
+      unpause: ct.read('src/abstract/Guardians.sol').includes('function unpause() external onlyOwner {'),
+      keyReset: keyReg.includes('emit AdminReset(fid, key, key);'),
+    },
+  );
+  const ak = sc.read('src/storage/store/account/active_key.rs');
+  const oev = sc.read('src/connectors/onchain_events/mod.rs');
+  check(
+    'the node has two active-key kinds, on-chain keys with no scope check and gasless keys with a scope mask and ttl; it reads only metadata type 1 from on-chain key events; validating an account number rejects only zero; Hypersnap treats every number from 2^32 as native',
+    { variants: true, grandfathered: true, metadata1: true, validateFid: true, nativeFloor: true, nativeRule: true },
+    {
+      variants: ak.includes('OnChain,') && ak.includes('Gasless { scopes_mask: u64, ttl_seconds: u32 },'),
+      grandfathered: ak.includes('On-chain signers are grandfathered (no scope check)'),
+      metadata1: oev.includes('// Only metadata_type 1 is SignedKeyRequest which contains requestFid'),
+      validateFid: /match fid \{\s*0 => Err\(ValidationError::FidIsMissing\),\s*_f => Ok\(\(\)\),/.test(sc.read('src/core/validations/mod.rs')),
+      nativeFloor: S['hypersnap-fork'].read('src/native_registration.rs').includes('pub const FIRST_NATIVE_FID: u64 = 1 << 32;'),
+      nativeRule: /pub fn is_native_fid\(fid: u64\) -> bool \{\s*fid >= FIRST_NATIVE_FID/.test(S['hypersnap-fork'].read('src/native_registration.rs')),
+    },
+  );
+  const cl = am.read('packages/auth-client/src/clients/createClient.ts');
+  const vf = am.read('packages/auth-client/src/messages/verify.ts');
+  check(
+    'a Sign In With Farcaster message is verified with a SIWE signature check, an auth-address check and a custody check on the registries, none of which needs a Farcaster server; the handshake relay defaults to relay.farcaster.xyz and is configurable; the monorepo has no relay server',
+    { siwe: true, authAddress: true, custody: true, relayDefault: true, relayOption: true, packages: ['auth-client', 'auth-kit', 'jfs'] },
+    {
+      siwe: vf.includes('verifySiweMessage as verifySiweMessageViem'),
+      authAddress: vf.includes('isValidAuthAddress(signer, BigInt(response.fid))'),
+      custody: vf.includes('fidResult.value !== BigInt(response.fid)'),
+      relayDefault: cl.includes('relay: "https://relay.farcaster.xyz",'),
+      relayOption: cl.includes('relay?: string;'),
+      packages: readdirSync(join(am.dir, 'packages')).sort(),
+    },
+  );
+  const cen = flat(S['farcaster-census'].read('README.md'));
+  const wp = flat(sc.read('site/docs/pages/whitepaper.mdx'));
+  check(
+    "the third-party count of Farcaster accounts and the Network School vote: 3,356,242 fids, about 49 percent only ever with Base App keys, 24,578 who signed to stay, 481 recorded leavers before the API stopped returning leave votes; Farcaster's own whitepaper says the old gossip design had no source of truth to sync from, 4,000 nodes and 150 million messages",
+    { fids: true, baseApp: true, stay: true, left: true, stopped: true, noTruth: true, scale: true },
+    {
+      fids: cen.includes('99.3% of 3,356,242 fids'),
+      baseApp: cen.includes('only ever had Base App keys | ~1.65M (49%)'),
+      stay: cen.includes('Signed (holds the VOTE token) | 24,578'),
+      left: cen.includes('Left (`opted_out`), by 19 Oct | 481'),
+      stopped: cen.includes('On 19 Oct between 09:36 and 09:44 UTC the farcaster.xyz API stopped returning leave votes.'),
+      noTruth: wp.includes('**There is no source of truth to sync from**'),
+      scale: wp.includes('There are 4000 nodes x 150 million messages today'),
+    },
   );
 }
 

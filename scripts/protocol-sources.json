@@ -90,8 +90,8 @@
   },
   "hypersnap-fork": {
     "url": "https://github.com/farcasterorg/hypersnap.git",
-    "sha": "3fab17d1b6a1cabb455312a85586fe229b7d2143",
-    "date": "2026-11-24"
+    "sha": "5d5cd8213cb272a58908ac2967768ac9b30706b4",
+    "date": "2026-11-28"
   },
   "hypersnap-ce9d003": {
     "url": "https://github.com/farcasterorg/hypersnap.git",
@@ -361,8 +361,8 @@
   },
   "atproto-website": {
     "url": "https://github.com/bluesky-social/atproto-website.git",
-    "sha": "605a806bd1efdc2299871d85af87e82d74d65bc2",
-    "date": "2026-11-23",
+    "sha": "7db8e980e2e1e10509eb2092faca96ed46915f41",
+    "date": "2026-11-30",
     "sparse": [
       "/src/app/*/specs/atp/en.mdx",
       "/src/app/*/specs/repository/en.mdx",
@@ -375,7 +375,8 @@
       "/src/app/*/blog/introducing-hubble-a-public-mirror-for-the-whole-atmosphere/en.mdx",
       "/src/app/*/blog/plc-directory-org/en.mdx",
       "/src/app/*/blog/plc-replicas/en.mdx",
-      "/src/app/*/blog/2026-spring-roadmap/en.mdx"
+      "/src/app/*/blog/2026-spring-roadmap/en.mdx",
+      "/src/app/*/specs/space/en.mdx"
     ]
   },
   "strfry": {

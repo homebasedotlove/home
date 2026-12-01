@@ -242,10 +242,16 @@ and nobody keeps a complete copy.
 
 ### 3.7 Governance and what is missing
 
-- The specification covers public data only. Private data was listed as missing
-  in the specification itself, and the March 2026 roadmap calls it "permissioned
-  data", with several teams building extensions and the Bluesky team planning to
-  spend the summer on it (**pinned**). Do not plan on it.
+- **Private data is no longer missing, as of 2026-11-30.** Until then the
+  specification listed non-public data as missing, and the March 2026 roadmap
+  called it "permissioned data" and planned to spend the summer on it. The
+  specification site now has a **Spaces** section: namespaced containers under one
+  account's authority, to which several accounts write, with the data stored by each
+  account on its own host, synchronised by a mechanism other than the firehose, and
+  **not** end-to-end encrypted. Its own note says spaces were "developed over the
+  course of 2026 and launched to the live network in December 2026", and that the
+  website does not yet hold the full specification (**pinned**). I read only that
+  summary, not the proposal it points to, so how it works in detail is unread.
 - The roadmap says the public-data protocol is "broadly complete" and that
   further changes to sync are expected to go through the IETF; the creation of an
   AT Protocol working group was formally approved in March 2026 (**pinned**).
