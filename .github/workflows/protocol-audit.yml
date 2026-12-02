@@ -29,6 +29,7 @@ on:
       - docs/research/validation-2026-11-25.md
       - docs/research/base-protocol-bluesky-and-storage.md
       - docs/research/interop-layer-on-base.md
+      - docs/research/farcaster-frontier-2026-12-02.md
       - docs/design/registry-architecture.md
       - scripts/validate-write-path.mjs
       - scripts/audit-protocol-claims.mjs

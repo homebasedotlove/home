@@ -1,6 +1,7 @@
 # Architecture for a Base-rooted network that grows from Farcaster sign-in
 
-Status: **proposal, nothing built. Revision 3, 2026-12-01.** It fixes the
+Status: **proposal, nothing built. Revision 3, 2026-12-01; noted against Farcaster
+Frontier on 2026-12-02 (see the box below, no design change).** It fixes the
 architecture before any code. The thesis it serves: our registry on Base is
 canonical for our network; Farcaster users sign in with Farcaster to register; the
 social graph is then built among the people who did.
@@ -30,6 +31,31 @@ below was re-derived from the code before it was accepted.
 | Reuse the whole MIT suite | `StorageRegistry.sol` is **AGPL-3.0-only**, depends on a price feed and a sequencer feed, is capacity-capped, expires after a year, and its `rent` is permissionless, so anyone can fill the capacity | Replace it with our own small fee contract (D3, §3.4) |
 | Sign-in proof is enough to link | The proof is a bearer credential: nothing binds it to our account, so anyone can replay a published proof | Bind the nonce to the owner, record custody at claim, require a fresh proof to spend a link (§4, §6) |
 | Quota: 1,000 follows take an hour | The burst is 1,008 at once, so 1,000 follows pass instantly; the quota is per node, so N validators give N times | Corrected (§5.8) |
+
+**What the Farcaster Frontier release (2026-11-28) changes here: nothing in the
+design, three things in how we plan.** Read in full in
+[`../research/farcaster-frontier-2026-12-02.md`](../research/farcaster-frontier-2026-12-02.md).
+The protocol repositories did not move with it, the second "social smart contract" gates
+only Farcaster's own client servers, and the open-source client holds none of the vote
+code (**pinned**). So sign-in, keys and the node plan stand. What changes:
+
+1. **A pre-gate before Phase 0.** Farcaster says its validator set is "essentially
+   centralized" and that it is "looking into ways to host it on a credibly neutral
+   chain", and promises a "draft roadmap to mainnet" (**web**). That is our design space.
+   Before any Phase 0 spend, re-read that roadmap. If Farcaster publishes its own
+   registry, the right move may be to link to it, which this architecture already does
+   for every foreign network (§4), not to compete with it.
+2. **Farcaster's client APIs are optional routes, never a dependency.** The company says
+   it is closing undocumented access and merging its API with Neynar's, and the new
+   terms bar undocumented endpoints and let it block any client. The protocol path (a
+   node's HTTP API) is the one that must work; the signed-key-request and channel routes
+   through `api.farcaster.xyz` are conveniences.
+3. **The audience has a new, self-selected edge.** People who decline the second
+   contract, or are restricted under Farcaster's Network Code, can use the protocol
+   through any client but not Farcaster's own. How many there are is unknown, and the
+   restricted group includes real abusers, so Home needs its own policy first. The
+   company's offered reward for "helpful participation by real humans" on the testnet
+   pulls the other way.
 
 How to read the evidence. **pinned** means a claim is checked by
 `scripts/audit-protocol-claims.mjs` against a named commit. **web** means a search
@@ -519,6 +545,10 @@ Each gate is a stop point. Thresholds marked **yours** are proposals.
 | 3. Open | public registration with the fee and sponsor caps | **yours:** abuse stays within the budget |
 | 4. Widen | four or more independent validators; validator list on-chain; mirrors | at least three independent operators committed |
 
+**Pre-gate, before Phase 0 spend:** read Farcaster's "draft roadmap to mainnet" when it
+appears (promised in the 2026-11-28 article), and decide whether a Farcaster-run registry
+would be linked to, not competed with.
+
 **Stop signals** (set the numbers before starting): too few Home users link; linked
 users do not post here; creation costs more than the sponsor will pay; the node cannot
 run with a small validator set.
@@ -543,7 +573,7 @@ run with a small validator set.
 - **Whether Farcaster's app approves sign-in for third-party apps** for every account,
   in particular accounts whose keys live in the Base App, is unknown.
 - **The size of the willing audience** is unknown.
-- **Anything at Farcaster after 2026-11-25 beyond what the repositories show.** On 2026-12-01 I re-read every source at its head and searched the news. The repositories changed only in small ways (a Snapchain request-size hardening, a Hypersnap version bump with consensus fixes, a client dependency cleanup). The searches found nothing newer than the Network School sale, and two news hosts are outside this sandbox's allowlist. If a larger change happened, I have not seen it.
+- **Farcaster after 2026-12-02.** The 2026-12-01 read missed the Frontier release of 2026-11-28 because it came through the vote page and the app, not the repositories; the fuller read is in [`../research/farcaster-frontier-2026-12-02.md`](../research/farcaster-frontier-2026-12-02.md). Still unread there: the address of the second contract, whether Farcaster's sign-in relay or its approval of third-party keys requires the vote, 22 of the 23 Network Code prompts, and the promised "draft roadmap to mainnet". A roadmap that moves Farcaster's validator set to a neutral chain would change this page's premise.
 - **How the sign-in library treats time and nonce** is unread (the library is not in the
   sources).
 - **Legal and terms questions** about using Farcaster sign-in to recruit its users, and
@@ -558,6 +588,7 @@ run with a small validator set.
 | [farcasterxyz/contracts](https://github.com/farcasterxyz/contracts) (`contracts`) | `58d6b28`, 2026-08-13 | the reusable contracts, the licence headers, the owner and migrator powers, the storage registry |
 | [farcasterxyz/snapchain](https://github.com/farcasterxyz/snapchain) (`snapchain`, and `snapchain-1130` for the request bounds) | `3839f06`, 2026-11-23, and `4332f50`, 2026-11-30 | the active-key variants, validation, the whitepaper, the node documentation, the registry pull, the request bounds |
 | [farcasterorg/hypersnap](https://github.com/farcasterorg/hypersnap) (`hypersnap-fork`) | `5d5cd82`, 2026-11-28 | native accounts, storage keys, the connector, the quota, the tests |
+| The Frontier vote, terms and article | read 2026-12-02 (**web**) | the gate, the deadlines, the stated aims for the protocol; see [`../research/farcaster-frontier-2026-12-02.md`](../research/farcaster-frontier-2026-12-02.md) |
 | [farcasterxyz/auth-monorepo](https://github.com/farcasterxyz/auth-monorepo) (`auth-monorepo`) | `ae3dffd`, 2026-03-30 | how a sign-in is verified; the relay server |
 | [guy-do-or-die/farcaster-census](https://github.com/guy-do-or-die/farcaster-census) (`farcaster-census`) | as pinned | the counts of accounts, votes and leavers |
 | [coinbase/smart-wallet](https://github.com/coinbase/smart-wallet) (`coinbase-smart-wallet`) | as pinned | owners can add and remove owners |

@@ -418,6 +418,27 @@ Snapchain page was written.
   and both were re-pinned. 373 of 373 claims hold at the pins and at every head.
   *Not verified:* nothing was compiled or run; phase 0 of the page's build order is
   the set of tests that settle the open points.
+- **Farcaster Frontier, 2026-12-02.** The request: Balaji declared Farcaster a "real
+  money testnet" with a second social smart contract; read everything about Farcaster
+  and Hypersnap as of today. The 12-01 re-read had missed it because it came through
+  the vote page and the app, not the repositories. The page
+  ([`../research/farcaster-frontier-2026-12-02.md`](../research/farcaster-frontier-2026-12-02.md))
+  reads the vote, the article, the Network Code and the terms, and the production app's
+  code for the contracts.
+  - *Established.* The second contract is an EIP-712 signature minted as an NFT on Base
+    in the signer's Farcaster wallet, accepting new terms and a waiver; declining it
+    makes an account read-only in Farcaster's own client only. The protocol
+    repositories did not move with it, and the open-source client holds none of the
+    vote code. Deadlines are 12-05 23:59 UTC for wallets over $100 and old DMs.
+  - *Corrected in earlier pages.* The architecture page now carries a pre-gate (read
+    Farcaster's promised mainnet roadmap before Phase 0 spend), marks Farcaster's
+    client APIs as optional routes, and replaces its "nothing newer" statement.
+  - *Not verified.* The address of the second contract, whether the sign-in relay
+    requires the vote, 22 of 23 Network Code prompts, the privacy policy, and
+    Hypersnap's live state; the portal's snapshot is from 11-07. One search result
+    about a $31 million loss was discounted for want of a source. The text was read
+    from routes the terms call undocumented; the page says so.
+  - 382 of 382 claims hold at the pins and at every head.
 - **Re-read of every source, 2026-12-01 (second pass).** The request: Farcaster went
   through another change, make sure the information is current. Every living source was
   fetched at its head and its commit subjects since the pin were read.

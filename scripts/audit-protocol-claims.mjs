@@ -4,8 +4,9 @@
  * docs/research/protocol-mechanics.md, docs/operations/setup-end-to-end.md,
  * docs/research/client-landscape.md, docs/research/hypersnap.md,
  * docs/research/both-networks.md, docs/research/optimal-design.md,
- * docs/design/experience-walkthrough.md, docs/research/messages-and-wallet.md and
- * docs/research/base-fork-feasibility.md against the sources they were read from.
+ * docs/design/experience-walkthrough.md, docs/research/messages-and-wallet.md,
+ * docs/research/base-fork-feasibility.md and docs/research/farcaster-frontier-2026-12-02.md
+ * against the sources they were read from.
  *
  * That page argues from numbers — engine versions and their dates, per-unit
  * storage limits, rate-limit constants, message-type ids, node requirements,
@@ -3221,6 +3222,59 @@ if (!SNAPSHOT) {
   );
 }
 
+// --- Farcaster Frontier, 2026-12-02 (docs/research/farcaster-frontier-2026-12-02.md) ---
+// The vote, its terms and the article are web-only and listed at the end. What the
+// repositories can say is checked here: the vote code is in the production app and
+// not in the open client, and Hypersnap's state as read.
+
+{
+  let optInFiles = 0;
+  for (const f of walk(SNAPSHOT, ['.ts', '.tsx'])) {
+    if (/optInStatus|\/v2\/opt-in|network-code|moderated_out/.test(readFileSync(f, 'utf8'))) {
+      optInFiles += 1;
+    }
+  }
+  check('the open-source client holds no opt-in, vote or Network Code code', 0, optInFiles);
+
+  const hf = S['hypersnap-fork'];
+  const sets = hf
+    .read('validators.toml')
+    .split(/^\[\[consensus\.validator_sets\]\]/m)
+    .slice(1)
+    .map((b) => ({
+      at: Number((b.match(/^effective_at\s*=\s*([0-9_]+)/m)?.[1] ?? '0').replace(/_/g, '')),
+      shards: (b.match(/^shard_ids\s*=\s*\[([^\]]*)\]/m)?.[1] ?? '').trim(),
+      keys: (b.match(/^\s*"[0-9a-f]{64}"/gm) ?? []).map((k) => k.trim()),
+    }));
+  // The file only grows: a rotation adds entries, so these are lower bounds that
+  // hold at a later head and name a change if one ever removes history.
+  check('Hypersnap validators.toml holds at least 19 entries', true, sets.length >= 19);
+  const newest = {};
+  for (const s of sets) {
+    if (s.shards === '0, 1, 2') continue;
+    if (!newest[s.shards] || s.at >= newest[s.shards].at) newest[s.shards] = s;
+  }
+  check(
+    'the newest set of each of the three shards has at least 11 keys',
+    [true, true, true],
+    ['0', '1', '2'].map((k) => (newest[k]?.keys.length ?? 0) >= 11),
+  );
+  check(
+    'the genesis entry covers all three shards with 5 keys',
+    [true, 5],
+    [
+      sets.some((s) => s.shards === '0, 1, 2' && s.at === 0),
+      sets.find((s) => s.shards === '0, 1, 2')?.keys.length,
+    ],
+  );
+  check(
+    'native registration is hashcash-gated and a relay is in main',
+    [true, true],
+    [/hashcash/i.test(hf.read('src/native_registration.rs')), hf.exists('src/shuttle/relay.rs')],
+  );
+  check('Hypersnap documents its message rate limits', true, hf.exists('docs/message-rate-limits.md'));
+}
+
 // --- network (optional) ------------------------------------------------------------
 
 const info = [];
@@ -3315,6 +3369,14 @@ Not checkable offline; re-read when the page is revised:
   Hypersnap read nodes stalled on the v18 swap, 2026-10-22   https://github.com/farcasterorg/hypersnap/issues/41
   Casts quoted in both-networks.md (Rish, Balaji, Cassie)  read from haatz by bettercallzaal/ZAOOS docs 2666/2680 and jpfraneto/fatline; hashes in the page
   FIP #19 sections 16-17 and Appendix A, edited 2026-10-12  https://github.com/orgs/farcasterorg/discussions/19
+  Farcaster Frontier vote, Social Smart Contract #2, deadlines 2026-12-05 23:59 UTC   https://farcaster.xyz/~/vote (the page is an empty shell without JavaScript; its text is served by the app)
+  Farcaster Terms of Use, last updated 2026-11-30 (NS0 PTE LTD, Singapore; section 7.2 bars undocumented endpoints)   https://farcaster.xyz/~/terms
+  Network Code, 23 rule prompts in four groups   https://farcaster.xyz/~/code
+  Article "Farcaster Frontier: A Real Money Testnet", fid 37, published 2026-11-28T19:24:49Z   https://farcaster.xyz/balajis.eth/0xa871f041
+  Social Smart Contract #1 on Base 0x4ecfEd27...3028D, EIP-712 OptIn, token id = fid (the address is also in the third-party census checked above); contract #2 address not in public code   production web bundle index-D_eCPIDY.js, read 2026-12-02, sha256 prefix e9b9ae2f9f131c7b
+  Network School bought Farcaster 2026-10-15; "Network State Protocol" rename reported   https://nsnodes.substack.com/p/nodes-digest-35  https://buttondown.com/kiwi-news-weekly/archive/kiwi-news-weekly-digest-oct-18-2026/
+  hypersnap.org is an independent portal (Felirami / Arca) with an editorial review dated 2026-11-07, public node 0.16.0, and a $SNAP guide (Ethereum listing 0x49B5...9786, unverified)   https://hypersnap.org/updates  https://hypersnap.org/snap  https://hypersnap.org/network
+  Hypersnap PRs 60-63 (portable pins, validator set, relay, free onboarding): merged or open not established from git   https://github.com/farcasterorg/hypersnap/pulls
 `);
 if (movedFiles.length) {
   console.log(`Files the claims read that are no longer at their path (${movedFiles.length}):`);
